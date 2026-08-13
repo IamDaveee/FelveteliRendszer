@@ -1,0 +1,111 @@
+CREATE DATABASE FelveteliRendszer
+DEFAULT charset utf8
+COLLATE utf8_hungarian_ci;
+
+CREATE TABLE `felhasznalo` (
+  `id` bigint(20) UNSIGNED NOT NULL,
+  `nev` varchar(30) NOT NULL,
+  `email` varchar(30) NOT NULL,
+  `jelszo_hash` varchar(255) NOT NULL,
+  `telefonszam` varchar(20) NOT NULL,
+  `etterem` varchar(20) NOT NULL COMMENT 'Étterem neve vagy száma',
+  `jogkor` varchar(20) NOT NULL COMMENT 'Jogosultság ami szerint a felhasználó el tud járni. Pl: admin, étteremvezető, megbízott',
+  `interjuztathat` tinyint(1) NOT NULL COMMENT 'Igaz/Hamis, megmutatja hogy az adott személy trathat-e interjút. Később könnyebbé teszi az interjúra szánt személy kijelölését'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_hungarian_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `interju`
+--
+
+CREATE TABLE `interju` (
+  `id` bigint(20) UNSIGNED NOT NULL,
+  `interjuztatoId` bigint(20) UNSIGNED NOT NULL COMMENT 'Interjút tartó személy neve, id-ből kinyerve',
+  `jelentkezoId` bigint(20) UNSIGNED NOT NULL COMMENT 'Jelentkező neve, id-ból kinyerve',
+  `helyszin` varchar(50) NOT NULL COMMENT 'A helyszín, ahol az interjú fog történni',
+  `idopont` datetime NOT NULL COMMENT 'időpont, dátum és idő pontossággal'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_hungarian_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `jelentkezo`
+--
+
+CREATE TABLE `jelentkezo` (
+  `id` bigint(20) UNSIGNED NOT NULL,
+  `nev` varchar(30) NOT NULL,
+  `email` varchar(30) NOT NULL,
+  `telefonszam` varchar(20) NOT NULL,
+  `jelDatum` date NOT NULL COMMENT 'Jelentkezés dátuma',
+  `etterem` varchar(20) NOT NULL COMMENT 'Név vagy szám',
+  `statusz` varchar(20) NOT NULL COMMENT 'Legördülő listából választható, hogy egységes maradjon',
+  `munkakor` varchar(20) NOT NULL COMMENT 'Állandós, részmunkaidős, diák. Szintén legördülő lista',
+  `beoszthatosag` varchar(255) DEFAULT NULL COMMENT 'Interjún vagy már a jelentkezésnél kinyert információ. Azt jelöli, hogy a jelentkezőnek van-e speciális beoszthatósági kérleme',
+  `interjuIdopont` date DEFAULT NULL,
+  `orientacioIdopont` date DEFAULT NULL,
+  `interjuztatoSzemely` varchar(30) DEFAULT NULL,
+  `munkaruha` varchar(30) DEFAULT NULL COMMENT 'Munka ruha felvételének időpontja vagy hogy még nincs, akár alkalmas lehet méret tárolására is',
+  `megfelelt` tinyint(1) DEFAULT NULL COMMENT 'Igaz/Hamis, autómatikus visszautasító levél küldhető ennek függvényében',
+  `egyeb` varchar(255) DEFAULT NULL COMMENT 'Ha van bármi információ a jelentkezőről, amit jó lehet észben tartani'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_hungarian_ci;
+
+--
+-- Indexes for dumped tables
+--
+
+--
+-- Indexes for table `felhasznalo`
+--
+ALTER TABLE `felhasznalo`
+  ADD PRIMARY KEY (`id`);
+
+--
+-- Indexes for table `interju`
+--
+ALTER TABLE `interju`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `interju_interjuztatoid_unique` (`interjuztatoId`),
+  ADD UNIQUE KEY `interju_jelentkezoid_unique` (`jelentkezoId`);
+
+--
+-- Indexes for table `jelentkezo`
+--
+ALTER TABLE `jelentkezo`
+  ADD PRIMARY KEY (`id`);
+
+--
+-- AUTO_INCREMENT for dumped tables
+--
+
+--
+-- AUTO_INCREMENT for table `felhasznalo`
+--
+ALTER TABLE `felhasznalo`
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `interju`
+--
+ALTER TABLE `interju`
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `jelentkezo`
+--
+ALTER TABLE `jelentkezo`
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
+-- Constraints for dumped tables
+--
+
+--
+-- Constraints for table `interju`
+--
+ALTER TABLE `interju`
+  ADD CONSTRAINT `interju_interjuztatoid_foreign` FOREIGN KEY (`interjuztatoId`) REFERENCES `felhasznalo` (`id`),
+  ADD CONSTRAINT `interju_jelentkezoid_foreign` FOREIGN KEY (`jelentkezoId`) REFERENCES `jelentkezo` (`id`);
+COMMIT;
+
