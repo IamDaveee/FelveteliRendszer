@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Org.BouncyCastle.Tls;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -7,6 +8,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static System.Windows.Forms.VisualStyles.VisualStyleElement.StartPanel;
 
 namespace FelvételiRendszer
 {
@@ -17,6 +19,7 @@ namespace FelvételiRendszer
 
         private bool ongoingChange = false;
         private bool restoringSelection = false;
+        private bool ujjelentkezo = false;
 
         private int? selectedJelentkezoId = null;
 
@@ -132,8 +135,9 @@ namespace FelvételiRendszer
         {
             ongoingChange = false;
 
-            btnMentés.Visible = false;
             btnModositas.Visible = true;
+            btnUjJelentkezo.Visible = true;
+            btnMentés.Visible = false;
             btnVissza.Visible = false;
 
             txtNev.Enabled = false;
@@ -158,9 +162,71 @@ namespace FelvételiRendszer
             txtKereses.Enabled = true;
         }
 
+        private void EditMode()
+        {
+            ongoingChange = true;
+
+            lbJelentkezok.Enabled = false;
+            txtKereses.Enabled = false;
+
+            btnModositas.Visible = false;
+            btnUjJelentkezo.Visible = false;
+            btnMentés.Visible = true;
+            btnVissza.Visible = true;
+
+            txtNev.Enabled = true;
+            txtEmail.Enabled = true;
+            txtTelefonszam.Enabled = true;
+            txtMunkakor.Enabled = true;
+            txtMunkaruha.Enabled = true;
+            txtBeoszthatosag.Enabled = true;
+            txtEgyeb.Enabled = true;
+
+            dateJelentkezés.Enabled = true;
+            dateInterju.Enabled = true;
+            dateOrientacio.Enabled = true;
+
+            cbInterju.Enabled = dateInterju.Checked;
+            cbOrientacio.Enabled = dateOrientacio.Checked;
+
+            cbEtterem.Enabled = true;
+            cbStatusz.Enabled = true;
+            cbMegfelelt.Enabled = true;
+        }
+
+        private void Üres()
+        {
+            txtNev.Text = string.Empty;
+            txtEmail.Text = string.Empty;
+            txtTelefonszam.Text = string.Empty;
+            txtMunkakor.Text = string.Empty;
+            txtMunkaruha.Text = string.Empty;
+            txtBeoszthatosag.Text = string.Empty;
+            txtEgyeb.Text = string.Empty;
+            cbEtterem.SelectedItem = $"{Session.Etterem}";
+            dateInterju.Checked = false;
+            dateOrientacio.Checked = false;
+            cbOrientacio.SelectedIndex = 0;
+            cbInterju.SelectedIndex = 0;
+            cbInterju.Text = string.Empty;
+            cbOrientacio.Text = string.Empty;
+            cbInterju.Enabled = false;
+            cbOrientacio.Enabled = false;
+        }
+
+        private EmailService emailService;
+
         public etteremvezeto()
         {
             InitializeComponent();
+            emailService = new EmailService(
+                "smtp.gmail.com",
+                587,
+                "twixecske@gmail.com",
+                "Felvételi Rendszer",
+                "twixecske@gmail.com",
+                "qasggbysiwtudqtv"
+            );
         }
 
         private void textBox1_Click(object sender, EventArgs e)
@@ -257,41 +323,18 @@ namespace FelvételiRendszer
                 return;
             }
 
-            ongoingChange = true;
-
-            lbJelentkezok.Enabled = false;
-            txtKereses.Enabled = false;
-
-            btnModositas.Visible = false;
-            btnMentés.Visible = true;
-            btnVissza.Visible = true;
-
-            txtNev.Enabled = true;
-            txtEmail.Enabled = true;
-            txtTelefonszam.Enabled = true;
-            txtMunkakor.Enabled = true;
-            txtMunkaruha.Enabled = true;
-            txtBeoszthatosag.Enabled = true;
-            txtEgyeb.Enabled = true;
-
-            dateJelentkezés.Enabled = true;
-            dateInterju.Enabled = true;
-            dateOrientacio.Enabled = true;
-
-            cbInterju.Enabled = dateInterju.Checked;
-            cbOrientacio.Enabled = dateOrientacio.Checked;
-
-            cbEtterem.Enabled = true;
-            cbStatusz.Enabled = true;
-            cbMegfelelt.Enabled = true;
+            EditMode();
         }
 
-        private void btnMentés_Click(object sender, EventArgs e)
+        private async void  btnMentés_Click(object sender, EventArgs e)
         {
-            if (!selectedJelentkezoId.HasValue)
+            if (!ujjelentkezo)
             {
-                MessageBox.Show("Nincs kiválasztott jelentkező.");
-                return;
+                if (!selectedJelentkezoId.HasValue)
+                {
+                    MessageBox.Show("Nincs kiválasztott jelentkező.");
+                    return;
+                }
             }
 
             if (cbEtterem.SelectedItem == null)
@@ -300,8 +343,17 @@ namespace FelvételiRendszer
                 return;
             }
 
-            int id = selectedJelentkezoId.Value;
-
+            if (txtNev.Text.Trim()=="" || txtEmail.Text.Trim()=="" || txtTelefonszam.Text.Trim()=="")
+            {
+                MessageBox.Show("Kötelező a Név, Email és Telefonszám megadása!");
+                return;
+            }
+            int id=0;
+            if (!ujjelentkezo)
+            {
+                id = selectedJelentkezoId.Value;
+            }
+            
             string nev = txtNev.Text.Trim();
             string email = txtEmail.Text.Trim();
             string telefonszam = txtTelefonszam.Text.Trim();
@@ -350,70 +402,189 @@ namespace FelvételiRendszer
                 statusz = cbStatusz.SelectedItem.ToString();
             }
 
-            try
-            {
-                int affectedRows =
-                    EtteremvezetoHelper.Adatmentés(
-                        id,
-                        nev,
-                        email,
-                        telefonszam,
-                        etterem,
-                        munkakor,
-                        munkaruha,
-                        beoszthatosag,
-                        egyeb,
-                        jelentkezett,
-                        interjuIdopont,
-                        orientacioIdopont,
-                        interjuztatoSzemely,
-                        orientaloSzemely,
-                        megfelelt,
-                        statusz);
+            bool interjuEmail = false;
+            bool orientacioEmail = false;
 
-                if (affectedRows != 1)
+            if (!ujjelentkezo)
+            {
+                var visszatoltes = jelentkezok.Where(x => x.Id == selectedJelentkezoId);
+                DateTime? interjuIdopontAlap = null;
+                DateTime? orientacioIdopontAlap = null;
+                foreach (var item in visszatoltes)
                 {
-                    MessageBox.Show("Az adatmentés sikertelen. " + "Módosított sorok: " + affectedRows);
+                    interjuIdopontAlap = item.interjuIdopont;
+                    orientacioIdopontAlap = item.orientacioIdopont;
+                }
+                if (interjuIdopontAlap!=interjuIdopont && interjuIdopont.HasValue)
+                {
+                    /*TEST ALATT KIKAPCSOLVA
+                    interjuEmail = true;
+                    TEST ALATT KIKAPCSOLVA*/
+                }
+                if (orientacioIdopontAlap!=orientacioIdopont && orientacioIdopont.HasValue)
+                {
+                    /*TEST ALATT KIKAPCSOLVA
+                    orientacioEmail = true;
+                    TEST ALATT KIKAPCSOLVA*/
+                }
+            }
+
+            if (ujjelentkezo)
+            {
+                if (statusz==null)
+                {
+                    MessageBox.Show("A státuszt ki kell választani");
                     return;
                 }
-
-                MessageBox.Show("Sikeres adatmentés.");
-
-                EditModeVege();
-
-                jelentkezok = EtteremvezetoHelper.GetJelentkezok(Session.Etterem);
-
-                txtKereses.Text = "";
-
-                ListaFrissites();
-
-                // Keressük vissza ugyanazt az embert
-                for (int i = 0; i < lbJelentkezok.Items.Count; i++)
+                statusz = "Jelentkezett";
+                /*Még meg kell csinálni, miután megvannak a státuszok*/
+                try
                 {
-                    JelentkezoListaItem item = lbJelentkezok.Items[i] as JelentkezoListaItem;
+                    EtteremvezetoHelper.UjJelentkezo(
+                            nev,
+                            email,
+                            telefonszam,
+                            etterem,
+                            munkakor,
+                            munkaruha,
+                            beoszthatosag,
+                            egyeb,
+                            jelentkezett,
+                            interjuIdopont,
+                            orientacioIdopont,
+                            interjuztatoSzemely,
+                            orientaloSzemely,
+                            megfelelt,
+                            statusz);
 
-                    if (item != null && item.Id == id)
-                    {
-                        lbJelentkezok.SelectedIndex = i;
-                        break;
-                    }
+                    MessageBox.Show("Sikeres adatmentés.");
+
+                    EditModeVege();
+
+                    jelentkezok = EtteremvezetoHelper.GetJelentkezok(Session.Etterem);
+
+                    txtKereses.Text = "";
+
+                    ListaFrissites();
+
+                    // Keressük vissza ugyanazt az embert
+                    JelentkezoListaItem item = lbJelentkezok.Items[lbJelentkezok.Items.Count - 1] as JelentkezoListaItem;
+                    lbJelentkezok.SelectedIndex = lbJelentkezok.Items.Count - 1;
+                    ujjelentkezo = false;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Hiba történt az adatmentés során:\r\n" + ex.Message);
                 }
             }
-            catch (Exception ex)
+            else
             {
-                MessageBox.Show("Hiba történt az adatmentés során:\r\n" + ex.Message);
-            }
+                try
+                {
+                    int affectedRows =
+                        EtteremvezetoHelper.Adatmentés(
+                            id,
+                            nev,
+                            email,
+                            telefonszam,
+                            etterem,
+                            munkakor,
+                            munkaruha,
+                            beoszthatosag,
+                            egyeb,
+                            jelentkezett,
+                            interjuIdopont,
+                            orientacioIdopont,
+                            interjuztatoSzemely,
+                            orientaloSzemely,
+                            megfelelt,
+                            statusz);
 
+                    if (affectedRows != 1)
+                    {
+                        MessageBox.Show("Az adatmentés sikertelen. " + "Módosított sorok: " + affectedRows);
+                        return;
+                    }
+
+                    MessageBox.Show("Sikeres adatmentés.");
+
+                    if (interjuEmail)
+                    {
+                        await emailService.EmailKuldesAsync(
+                            email,
+                            nev,
+                            "Interjú Időpont",
+                            "Kedves " + nev + "!\r\n\r\n" +
+                            "Az Interjú időpontja: " +
+                            interjuIdopont.Value.ToString("yyyy.MM.dd HH:mm") +
+                            "\r\n\r\nÜdvözlettel,\r\nFelvételi Rendszer"
+                        );
+                    }
+                    if (orientacioEmail)
+                    {
+                        await emailService.EmailKuldesAsync(
+                            email,
+                            nev,
+                            "Orientáció Időpont",
+                            "Kedves " + nev + "!\r\n\r\n" +
+                            "Az Orientáció időpontja: " +
+                            orientacioIdopont.Value.ToString("yyyy.MM.dd HH:mm") +
+                            "\r\n\r\nÜdvözlettel,\r\nFelvételi Rendszer"
+                        );
+                    }
+
+                    EditModeVege();
+
+                    jelentkezok = EtteremvezetoHelper.GetJelentkezok(Session.Etterem);
+
+                    txtKereses.Text = "";
+
+                    ListaFrissites();
+
+                    // Keressük vissza ugyanazt az embert
+                    for (int i = 0; i < lbJelentkezok.Items.Count; i++)
+                    {
+                        JelentkezoListaItem item = lbJelentkezok.Items[i] as JelentkezoListaItem;
+
+                        if (item != null && item.Id == id)
+                        {
+                            lbJelentkezok.SelectedIndex = i;
+                            break;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Hiba történt az adatmentés során:\r\n" + ex.Message);
+                }
+            }
         }
 
         private void btnVissza_Click(object sender, EventArgs e)
         {
+            if (ujjelentkezo)
+            {
+                lbJelentkezok.Items.Remove("Új Jelentkező");
+            }
             EditModeVege();
+            ujjelentkezo = false;
+            Üres();
 
             if (selectedJelentkezoId.HasValue)
             {
                 JelentkezoBetoltes(selectedJelentkezoId.Value);
             }
+        }
+
+        private void btnUjJelentkezo_Click(object sender, EventArgs e)
+        {
+            EditMode();
+            ujjelentkezo = true;
+
+            lbJelentkezok.Items.Add("Új Jelentkező");
+            lbJelentkezok.SelectedItem = "Új Jelentkező";
+
+            Üres();
         }
     }
 }
